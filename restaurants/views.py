@@ -1,0 +1,45 @@
+from datetime import datetime
+from rest_framework.decorators import action
+from rest_framework.response import Response
+from rest_framework import status, viewsets
+from django.utils import timezone
+from restaurants.serializers import RestaurantSerializer, MenuCreateSerializer, MenuReturnSerializer
+from restaurants.models import Menu, Restaurant
+from restaurants.permissions import IsStaffOrAuthenticatedReadOnly
+
+
+class RestaurantViewSet(viewsets.ModelViewSet):
+    queryset = Restaurant.objects.all()
+    serializer_class = RestaurantSerializer
+    permission_classes = [IsStaffOrAuthenticatedReadOnly]
+
+    @action(detail=True, methods=["get", "post"], url_path="menu", permission_classes=[IsStaffOrAuthenticatedReadOnly])
+    def menu(self, request, pk=None):
+        if request.method == "POST":
+            data = request.data.copy()
+            data["restaurant"] = pk
+            serializer = MenuCreateSerializer(data=data, context={"request": request})
+            serializer.is_valid(raise_exception=True)
+            menu = serializer.save()
+            response = MenuReturnSerializer(menu, context={"request": request})
+            return Response(response.data, status=status.HTTP_201_CREATED)
+
+        date_str = request.query_params.get("date")
+        if date_str:
+            try:
+                date = datetime.strptime(date_str, "%Y-%m-%d").date()
+            except ValueError:
+                return Response(
+                    {"detail": "Invalid date format. Use YYYY-MM-DD."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        else:
+            date = timezone.localdate()
+
+        try:
+            menu = Menu.objects.prefetch_related("items").get(restaurant_id=pk, date=date)
+        except Menu.DoesNotExist:
+            return Response({"detail": "Menu not found for the given date."}, status=status.HTTP_404_NOT_FOUND)
+
+        response = MenuReturnSerializer(menu, context={"request": request})
+        return Response(response.data)
