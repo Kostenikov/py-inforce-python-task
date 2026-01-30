@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     # internal
     "accounts",
     "restaurants",
+    "votes",
 ]
 
 MIDDLEWARE = [
@@ -149,3 +150,6 @@ SIMPLE_JWT = {
     "ROTATE_REFRESH_TOKENS": False,
     "BLACKLIST_AFTER_ROTATION": False,
 }
+
+# Voting close hour (int)
+VOTING_ALLOWED_TO = 12

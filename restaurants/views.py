@@ -1,11 +1,14 @@
 from datetime import datetime
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status, viewsets
 from django.utils import timezone
 from restaurants.serializers import RestaurantSerializer, MenuCreateSerializer, MenuReturnSerializer
 from restaurants.models import Menu, Restaurant
 from restaurants.permissions import IsStaffOrAuthenticatedReadOnly, IsServiceAccountOrReadOnly
+from votes.services import vote_for_menu
 
 
 class RestaurantViewSet(viewsets.ModelViewSet):
@@ -20,6 +23,22 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         permission_classes=[IsServiceAccountOrReadOnly],
     )
     def menu(self, request, pk=None):
+        """
+        Endpoint: /api/restaurants/{pk}/menu/
+
+        Methods:
+            - POST:
+                Allows a service account to upload a menu for its own restaurant.
+                Only service accounts linked to the restaurant are permitted.
+            - GET:
+                Allows any account to view the menu.
+                Read-only access for non-service accounts.
+
+        Query Parameters:
+            - date=YYYY-MM-DD:
+                Optional. Retrieve the menu for a specific day.
+                If omitted, the current day's menu is returned.
+        """
         if request.method == "POST":
             if getattr(request.user, "is_service_account", False):
                 if request.user.restaurant_id != int(pk):
@@ -54,3 +73,29 @@ class RestaurantViewSet(viewsets.ModelViewSet):
 
         response = MenuReturnSerializer(menu, context={"request": request})
         return Response(response.data)
+
+    @action(detail=True, methods=["post"], url_path="vote", permission_classes=[IsAuthenticated])
+    def vote(self, request, pk=None):
+        """
+        POST /api/restaurants/{pk}/vote/
+        Voting only for today restaurant menu pk.
+        """
+        user = request.user
+
+        if getattr(user, "is_service_account", False):
+            return Response({"detail": "Service accounts cannot vote."}, status=status.HTTP_403_FORBIDDEN)
+
+        today = timezone.localdate()
+        try:
+            menu = Menu.objects.get(restaurant_id=pk, date=today)
+        except Menu.DoesNotExist:
+            return Response(
+                {"detail": "Menu for today not found for this restaurant."}, status=status.HTTP_404_NOT_FOUND
+            )
+
+        try:
+            vote = vote_for_menu(user=user, menu_id=menu.id)
+        except ValidationError as e:
+            return Response({"detail": e.detail}, status=status.HTTP_400_BAD_REQUEST)
+
+        return Response({"id": vote.id, "menu": vote.menu_id, "user": vote.user_id}, status=status.HTTP_201_CREATED)
