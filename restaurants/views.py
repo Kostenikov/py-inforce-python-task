@@ -5,7 +5,7 @@ from rest_framework import status, viewsets
 from django.utils import timezone
 from restaurants.serializers import RestaurantSerializer, MenuCreateSerializer, MenuReturnSerializer
 from restaurants.models import Menu, Restaurant
-from restaurants.permissions import IsStaffOrAuthenticatedReadOnly
+from restaurants.permissions import IsStaffOrAuthenticatedReadOnly, IsServiceAccountOrReadOnly
 
 
 class RestaurantViewSet(viewsets.ModelViewSet):
@@ -13,9 +13,20 @@ class RestaurantViewSet(viewsets.ModelViewSet):
     serializer_class = RestaurantSerializer
     permission_classes = [IsStaffOrAuthenticatedReadOnly]
 
-    @action(detail=True, methods=["get", "post"], url_path="menu", permission_classes=[IsStaffOrAuthenticatedReadOnly])
+    @action(
+        detail=True,
+        methods=["get", "post"],
+        url_path="menu",
+        permission_classes=[IsServiceAccountOrReadOnly],
+    )
     def menu(self, request, pk=None):
         if request.method == "POST":
+            if getattr(request.user, "is_service_account", False):
+                if request.user.restaurant_id != int(pk):
+                    return Response(
+                        {"detail": "Service account not allowed for this restaurant."},
+                        status=status.HTTP_403_FORBIDDEN,
+                    )
             data = request.data.copy()
             data["restaurant"] = pk
             serializer = MenuCreateSerializer(data=data, context={"request": request})
