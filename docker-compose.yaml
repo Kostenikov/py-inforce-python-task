@@ -4,6 +4,9 @@ services:
       context: .
     env_file:
       - .env
+    environment:
+      - POSTGRES_HOST=db
+      - TZ=Europe/Kiev
     ports:
       - "8000:8000"
     volumes:
