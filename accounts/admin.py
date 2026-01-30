@@ -19,6 +19,8 @@ class UserAdmin(DjangoUserAdmin):
                     "is_active",
                     "is_staff",
                     "is_superuser",
+                    "is_service_account",
+                    "restaurant",
                     "groups",
                     "user_permissions",
                 )
@@ -34,12 +36,12 @@ class UserAdmin(DjangoUserAdmin):
                 "fields": ("email", "password1", "password2"),
             },
         ),
-        (_("Personal info"), {"fields": ("first_name", "last_name")}),
+        (_("Personal info"), {"fields": ("first_name", "last_name", "restaurant")}),
         (
             _("Permissions"),
-            {"fields": ("is_staff",)},
+            {"fields": ("is_staff", "is_service_account")},
         ),
     )
-    list_display = ("email", "first_name", "last_name", "is_staff")
+    list_display = ("email", "first_name", "last_name", "is_staff", "is_service_account", "restaurant")
     search_fields = ("email", "first_name", "last_name")
     ordering = ("email",)

@@ -3,6 +3,8 @@ from django.contrib.auth.password_validation import validate_password
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 
+from restaurants.models import Restaurant
+
 User = get_user_model()
 
 
@@ -13,6 +15,8 @@ class UserSerializer(serializers.ModelSerializer):
         style={"input_type": "password"},
         label=_("Password"),
     )
+    is_service_account = serializers.BooleanField(required=False)
+    restaurant = serializers.IntegerField(required=False, allow_null=True)
 
     class Meta:
         model = User
@@ -23,11 +27,38 @@ class UserSerializer(serializers.ModelSerializer):
             "last_name",
             "password",
             "is_staff",
+            "is_service_account",
+            "restaurant",
         )
         read_only_fields = ("id", "is_staff")
 
+    def validate_restaurant(self, value):
+        if value is None:
+            return None
+        try:
+            return Restaurant.objects.get(pk=value)
+        except Restaurant.DoesNotExist:
+            raise serializers.ValidationError(_("Restaurant does not exist."))
+
     def create(self, validated_data):
-        return User.objects.create_user(**validated_data)
+        request = self.context.get("request", None)
+        is_service = validated_data.pop("is_service_account", False)
+        restaurant = validated_data.pop("restaurant", None)
+
+        if is_service:
+            if not restaurant:
+                raise serializers.ValidationError(
+                    {"restaurant": _("Restaurant must be provided for service accounts.")}
+                )
+
+        user = User.objects.create_user(**validated_data)
+
+        if request and getattr(request.user, "is_staff", False) and is_service:
+            user.is_service_account = True
+            user.restaurant = restaurant
+            user.save(update_fields=["is_service_account", "restaurant"])
+
+        return user
 
 
 class ManageUserSerializer(UserSerializer):
@@ -65,14 +96,10 @@ class ManageUserSerializer(UserSerializer):
         new_password = attrs.get("new_password")
 
         if new_password and not current_password:
-            raise serializers.ValidationError(
-                {"current_password": "You must provide the current password."}
-            )
+            raise serializers.ValidationError({"current_password": "You must provide the current password."})
 
         if current_password and not user.check_password(current_password):
-            raise serializers.ValidationError(
-                {"current_password": "Current password is not correct."}
-            )
+            raise serializers.ValidationError({"current_password": "Current password is not correct."})
 
         return attrs
 

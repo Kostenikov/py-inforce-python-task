@@ -2,6 +2,7 @@ from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 from django.utils.translation import gettext as _
+from restaurants.models import Restaurant
 
 
 class UserManager(DjangoUserManager):
@@ -46,6 +47,11 @@ class User(AbstractUser):
         _("email address"),
         unique=True,
         help_text="Required a valid email.",
+    )
+
+    is_service_account = models.BooleanField(default=False)
+    restaurant = models.ForeignKey(
+        Restaurant, null=True, blank=True, on_delete=models.SET_NULL, related_name="service_users"
     )
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = []
