@@ -17,9 +17,12 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path, include
+from votes.views import VotingResultsView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/accounts/", include("accounts.urls", namespace="accounts")),
     path("api/", include("restaurants.urls", namespace="restaurants")),
+    path("api/voting-results/", VotingResultsView.as_view(), name="voting-results"),
+    path("api/", include("votes.urls", namespace="votes")),
 ]
