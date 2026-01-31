@@ -37,11 +37,11 @@ build/
 docs/
 
 # Testing and development
-tests/
-test_*.py
-pytest.ini
-coverage.xml
-.coverage
+#tests/
+#test_*.py
+#pytest.ini
+#coverage.xml
+#.coverage
 
 # Configuration files (if not needed in the final image)
 *.env
