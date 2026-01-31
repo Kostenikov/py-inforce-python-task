@@ -1,0 +1,39 @@
+services:
+  restaurant:
+    build:
+      context: .
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_HOST=db
+      - TZ=Europe/Kiev
+    ports:
+      - "8000:8000"
+    volumes:
+      - static:/files/static
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py collectstatic --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18.1-alpine3.23
+    restart: always
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+        test: ["CMD", "pg_isready", "-h", "db"]
+        interval: 10s
+        timeout: 3s
+        retries: 3
+
+volumes:
+  db:
+  static:
