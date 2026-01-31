@@ -5,12 +5,14 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status, viewsets
 from django.utils import timezone
+from drf_spectacular.utils import OpenApiResponse, OpenApiTypes, extend_schema, OpenApiParameter, OpenApiExample
 
 from core.versioning import get_capabilities
 from restaurants.serializers import RestaurantSerializer, MenuCreateSerializer, MenuReturnSerializer
 from restaurants.models import Menu, Restaurant
 from restaurants.permissions import IsStaffOrAuthenticatedReadOnly, IsServiceAccountOrReadOnly
 from votes.services import vote_for_menu
+from core.serializers import ErrorDetailSerializer
 
 
 class RestaurantViewSet(viewsets.ModelViewSet):
@@ -18,6 +20,55 @@ class RestaurantViewSet(viewsets.ModelViewSet):
     serializer_class = RestaurantSerializer
     permission_classes = [IsStaffOrAuthenticatedReadOnly]
 
+    @extend_schema(
+        request=MenuCreateSerializer,
+        responses={
+            200: MenuReturnSerializer,
+            201: MenuReturnSerializer,
+            403: OpenApiResponse(
+                description="Forbidden",
+                response=ErrorDetailSerializer,
+                examples=[
+                    OpenApiExample(
+                        name="Forbidden",
+                        value={"detail": "Service account not allowed for this restaurant."},
+                    )
+                ],
+            ),
+            404: OpenApiResponse(
+                description="Menu not found",
+                response=ErrorDetailSerializer,
+                examples=[
+                    OpenApiExample(
+                        name="Menu not found",
+                        value={"detail": "Menu not found for the given date."},
+                    )
+                ],
+            ),
+        },
+        parameters=[
+            OpenApiParameter(
+                name="date",
+                type=OpenApiTypes.DATE,
+                location=OpenApiParameter.QUERY,
+                description="Menu date in format YYYY-MM-DD (GET only)",
+            )
+        ],
+        examples=[
+            OpenApiExample(
+                name="Create menu (valid request)",
+                summary="Example of menu creation request",
+                value={
+                    "date": "2026-01-31",
+                    "items": [
+                        {"name": "Borscht", "price": "120.00"},
+                        {"name": "Varenyky", "price": "150.00"},
+                    ],
+                },
+                request_only=True,
+            ),
+        ],
+    )
     @action(
         detail=True,
         methods=["get", "post"],
@@ -26,8 +77,6 @@ class RestaurantViewSet(viewsets.ModelViewSet):
     )
     def menu(self, request, pk=None):
         """
-        Endpoint: /api/restaurants/{pk}/menu/
-
         Methods:
             - POST:
                 Allows a service account to upload a menu for its own restaurant.
@@ -76,6 +125,38 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         response = MenuReturnSerializer(menu, context={"request": request})
         return Response(response.data)
 
+    @extend_schema(
+        request=None,
+        responses={
+            201: OpenApiResponse(
+                description="Vote created",
+            ),
+            400: OpenApiResponse(
+                description="Validation error",
+            ),
+            403: OpenApiResponse(
+                description="Forbidden",
+                response=ErrorDetailSerializer,
+                examples=[
+                    OpenApiExample(
+                        name="Service account cannot vote",
+                        value={"detail": "Service accounts cannot vote."},
+                    )
+                ],
+            ),
+            404: OpenApiResponse(
+                description="Menu not found",
+                response=ErrorDetailSerializer,
+                examples=[
+                    OpenApiExample(
+                        name="Menu not found",
+                        value={"detail": "Menu for today not found for this restaurant."},
+                    )
+                ],
+            ),
+        },
+        description="Vote for today's restaurant menu",
+    )
     @action(detail=True, methods=["post"], url_path="vote", permission_classes=[IsAuthenticated])
     def vote(self, request, pk=None):
         """
@@ -100,7 +181,6 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         except ValidationError as e:
             return Response({"detail": e.detail}, status=status.HTTP_400_BAD_REQUEST)
 
-        # return Response({"id": vote.id, "menu": vote.menu_id, "user": vote.user_id}, status=status.HTTP_201_CREATED)
         caps = get_capabilities(request)
         if caps.get("vote_response") == "minimal":
             return Response({"status": "ok"}, status=status.HTTP_201_CREATED)
