@@ -76,6 +76,9 @@ Simple Django REST API for employee lunch place voting and menu management.
 
 ## 🔐 Getting Access
 
+Start by creating a superuser using the `python manage.py createsuperuser` command.  
+After that, you can register users or service accounts and perform other actions through the API.  
+
 1. Register a new user or service account for other actions:  
    ```
    POST /api/accounts/register/
@@ -84,5 +87,6 @@ Simple Django REST API for employee lunch place voting and menu management.
    ```
    POST /api/accounts/token/
    ```
+3. All API actions can also be explored and tested interactively in the Swagger documentation: `/api/docs/swagger/`
 
 ---
