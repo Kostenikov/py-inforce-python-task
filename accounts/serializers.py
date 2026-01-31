@@ -16,7 +16,7 @@ class UserSerializer(serializers.ModelSerializer):
         label=_("Password"),
     )
     is_service_account = serializers.BooleanField(required=False)
-    restaurant = serializers.IntegerField(required=False, allow_null=True)
+    restaurant = serializers.PrimaryKeyRelatedField(queryset=Restaurant.objects.all(), required=False, allow_null=True)
 
     class Meta:
         model = User
@@ -31,14 +31,6 @@ class UserSerializer(serializers.ModelSerializer):
             "restaurant",
         )
         read_only_fields = ("id", "is_staff")
-
-    def validate_restaurant(self, value):
-        if value is None:
-            return None
-        try:
-            return Restaurant.objects.get(pk=value)
-        except Restaurant.DoesNotExist:
-            raise serializers.ValidationError(_("Restaurant does not exist."))
 
     def create(self, validated_data):
         request = self.context.get("request", None)
