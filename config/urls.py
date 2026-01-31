@@ -17,7 +17,18 @@ Including another URLconf
 
 from django.contrib import admin
 from django.urls import path, include
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+
 from votes.views import VotingResultsView
+
+docs_urlpatterns = [
+    path("schema/", SpectacularAPIView.as_view(), name="schema"),
+    path(
+        "swagger/",
+        SpectacularSwaggerView.as_view(url_name="schema"),
+        name="swagger",
+    ),
+]
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -25,4 +36,5 @@ urlpatterns = [
     path("api/", include("restaurants.urls", namespace="restaurants")),
     path("api/voting-results/", VotingResultsView.as_view(), name="voting-results"),
     path("api/", include("votes.urls", namespace="votes")),
+    path("api/docs/", include(docs_urlpatterns)),
 ]
