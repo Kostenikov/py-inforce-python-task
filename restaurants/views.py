@@ -161,7 +161,8 @@ class RestaurantViewSet(viewsets.ModelViewSet):
     def vote(self, request, pk=None):
         """
         POST /api/restaurants/{pk}/vote/
-        Voting only for today restaurant menu pk.
+        Voting only for today restaurant pk.
+        Voting end time can be configured by changing VOTING_ALLOWED_TO variable in base settings.
         """
         user = request.user
 

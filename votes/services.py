@@ -9,7 +9,7 @@ from rest_framework.exceptions import ValidationError
 def vote_for_menu(user, menu_id):
     """
     User vote for menu_id.
-    Check voting deadline for today's menu.
+    Check voting deadline for today's menu, configuring by changing VOTING_ALLOWED_TO variable in settings.
     If user selects a different menu than previously voted, transfer the vote to the new menu.
     If user selects the same menu they already voted for, just notify user instead of updating the record.
     """
