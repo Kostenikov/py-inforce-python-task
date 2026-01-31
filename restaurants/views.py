@@ -5,6 +5,8 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status, viewsets
 from django.utils import timezone
+
+from core.versioning import get_capabilities
 from restaurants.serializers import RestaurantSerializer, MenuCreateSerializer, MenuReturnSerializer
 from restaurants.models import Menu, Restaurant
 from restaurants.permissions import IsStaffOrAuthenticatedReadOnly, IsServiceAccountOrReadOnly
@@ -98,4 +100,8 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         except ValidationError as e:
             return Response({"detail": e.detail}, status=status.HTTP_400_BAD_REQUEST)
 
+        # return Response({"id": vote.id, "menu": vote.menu_id, "user": vote.user_id}, status=status.HTTP_201_CREATED)
+        caps = get_capabilities(request)
+        if caps.get("vote_response") == "minimal":
+            return Response({"status": "ok"}, status=status.HTTP_201_CREATED)
         return Response({"id": vote.id, "menu": vote.menu_id, "user": vote.user_id}, status=status.HTTP_201_CREATED)
